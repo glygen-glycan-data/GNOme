@@ -1621,7 +1621,8 @@ function GNOmeBrowserBase (DIVID) {
     this.GlyLookupURL = "https://glylookup.glyomics.org/";
 
     // this.SubsumptionComputingURL = "http://localhost:10984/";
-    this.SubsumptionComputingURL = "https://subsumption.glyomics.org/";
+    // TEMPORARY location, restore before merging: "https://subsumption.glyomics.org/"
+    this.SubsumptionComputingURL = "https://edwardslab.bmcb.georgetown.edu/tandem10983/";
 
     // Milliseconds to wait for each webservice request (not the whole computation)
     this.ServiceTimeout = 30000;
