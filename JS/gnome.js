@@ -2902,8 +2902,13 @@ function GNOmeBrowserBase (DIVID) {
             thisLib.ServiceRequest("GET", requestURL).then(function (d) {
                 d = d[0];
 
-                if (typeof d.error === "string" && d.error.includes("not found")){
-                    thisLib.Alert("Error", d.error, false)
+                // The service may provide error as a string or a list of strings
+                if ([].concat(d.error || []).some(e => /task_id .*not found/.test(e))){
+                    // Don't show the service's message, it repeats the task id from the URL
+                    thisLib.Alert("Error", "<div style='padding: 0 20px;'>" +
+                        "<p>This on-demand subsumption result is no longer available from the webservice.</p>" +
+                        "<p>Please submit the glycan again. Close this dialog to return to the GNOme browser.</p>" +
+                        "</div>", false);
                     return
                 }
 
