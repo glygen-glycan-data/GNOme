@@ -1622,6 +1622,9 @@ function GNOmeBrowserBase (DIVID) {
 
     // this.SubsumptionComputingURL = "http://localhost:10984/";
     this.SubsumptionComputingURL = "https://subsumption.glyomics.org/";
+
+    // Milliseconds to wait for each webservice request (not the whole computation)
+    this.ServiceTimeout = 30000;
     this.SubsumptionComputingDetailURL = "";
 
 
@@ -2785,6 +2788,28 @@ function GNOmeBrowserBase (DIVID) {
         this.ContainerTooltipArrow.style.display = "none";
     }
 
+    // Webservice requests: fail (rather than wait forever) if there is no JSON response in time
+    this.ServiceRequest = function (method, url, data) {
+        return jQuery.ajax({
+            "method": method,
+            "url": url,
+            "data": data,
+            "dataType": "json",
+            "timeout": this.ServiceTimeout
+        });
+    }
+
+    // Replaces the loading spinner with a dialog the user can close to return to the browser
+    this.ServiceUnavailableAlert = function (name, url) {
+        let host = new URL(url).host;
+        let msg = "<div style='padding: 0 20px;'>" +
+            "<p>The " + name + " webservice (" + host + ") is currently unavailable, " +
+            "so your request could not be completed.</p>" +
+            "<p>Please try again later. Close this dialog to return to the GNOme browser.</p>" +
+            "</div>";
+        this.Alert("Service Unavailable", msg, false);
+    }
+
     this.CalculationGO = function (sequences, PreviousJobID){
 
         sequences = sequences.trim();
@@ -2814,7 +2839,7 @@ function GNOmeBrowserBase (DIVID) {
         function GetResult(GlylookupJobid){
             let requestURL = thisLib.GlyLookupURL + "/retrieve?task_id=" + GlylookupJobid;
 
-            jQuery.getJSON(requestURL).then(function (d) {
+            thisLib.ServiceRequest("GET", requestURL).then(function (d) {
                 d = d[0];
 
                 if (d.finished){
@@ -2835,15 +2860,18 @@ function GNOmeBrowserBase (DIVID) {
                 }else{
                     setTimeout(GetResult, 1000, GlylookupJobid);
                 }
-            })
+            }, LookupUnavailable)
         }
 
+        function LookupUnavailable(){
+            thisLib.ServiceUnavailableAlert("glycan lookup", thisLib.GlyLookupURL);
+        }
 
-        jQuery.post(requestURL, requestPara).then(function (d) {
+        thisLib.ServiceRequest("POST", requestURL, requestPara).then(function (d) {
             d = d[0]
             thisLib.SetCookie("SubsumptionTaskID", d.id, 7);
             GetResult(d.id);
-        })
+        }, LookupUnavailable)
 
     }
 
@@ -2864,13 +2892,13 @@ function GNOmeBrowserBase (DIVID) {
 		        "image_format": "svg",
 		        "seq": sequences
             }
-            QueryImageRequest = jQuery.post(this.ImageGenerationSubmitURL, {"developer_email": "gnomebrowser@glyomics.org", "task": JSON.stringify(imagepara)});
+            QueryImageRequest = this.ServiceRequest("POST", this.ImageGenerationSubmitURL, {"developer_email": "gnomebrowser@glyomics.org", "task": JSON.stringify(imagepara)});
         }
 
        function GetResult(RealTimeCalculationHash, dorefresh){
             let requestURL = thisLib.SubsumptionComputingURL + "/retrieve?task_id=" + RealTimeCalculationHash;
 
-            jQuery.getJSON(requestURL).then(function (d) {
+            thisLib.ServiceRequest("GET", requestURL).then(function (d) {
                 d = d[0];
 
                 if (typeof d.error === "string" && d.error.includes("not found")){
@@ -2887,25 +2915,33 @@ function GNOmeBrowserBase (DIVID) {
 			"image_format": "svg",
 			"seq": d["task"]["seqs"]["Query"]
 		    }
-		    QueryImageRequest = jQuery.post(thisLib.ImageGenerationSubmitURL, {"developer_email": "gnomebrowser@glyomics.org", "task": JSON.stringify(imagepara)});
+		    QueryImageRequest = thisLib.ServiceRequest("POST", thisLib.ImageGenerationSubmitURL, {"developer_email": "gnomebrowser@glyomics.org", "task": JSON.stringify(imagepara)});
                 }
 
                 if (d.finished){
+
+                    let ShowResult = function (){
+                        thisLib.CloseAlert();
+                        thisLib.ondemandtaskid = RealTimeCalculationHash;
+                        thisLib.RenderRTResult(d,dorefresh);
+                    }
 
                     QueryImageRequest.then(function (ImageTaskSubmitResult){
 
                         let imgURL = thisLib.ImageGenerationGetImageURL + "task_id=" + ImageTaskSubmitResult[0].id;
                         thisLib.ImageComputed["Query"] = imgURL;
+                        ShowResult();
 
-                        thisLib.CloseAlert();
-			            thisLib.ondemandtaskid = RealTimeCalculationHash;
-                        thisLib.RenderRTResult(d,dorefresh);
-                    })
+                    }, ShowResult) // without the image service, the result is still useful
 
                 }else{
                     setTimeout(GetResult, 1000, RealTimeCalculationHash, dorefresh);
                 }
-            })
+            }, SubsumptionUnavailable)
+        }
+
+        function SubsumptionUnavailable(){
+            thisLib.ServiceUnavailableAlert("on-demand subsumption", thisLib.SubsumptionComputingURL);
         }
 
         if (ondemandtaskid == undefined){
@@ -2916,9 +2952,9 @@ function GNOmeBrowserBase (DIVID) {
                     "seqs": {"Query": sequences}
 		        })
             }
-            jQuery.post(requestURL, requestPara).then(function (d) {
+            thisLib.ServiceRequest("POST", requestURL, requestPara).then(function (d) {
                 GetResult(d[0].id, dorefresh);
-            })
+            }, SubsumptionUnavailable)
         } else {
             GetResult(ondemandtaskid, dorefresh);
         }
