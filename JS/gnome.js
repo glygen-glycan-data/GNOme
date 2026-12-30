@@ -4671,8 +4671,8 @@ function GNOmeDisplayPresetFullScreen(GNOmeBrowserX) {
             }
         }
 
-        if (Object.keys(para).includes('achetype')){
-            if (["true", "t", "yes", "y", "on"].includes(para["achetype"].toLowerCase())){
+        if (Object.keys(para).includes('archetype')){
+            if (["true", "t", "yes", "y", "on"].includes(para["archetype"].toLowerCase())){
                 GNOmeBrowserX.SetShowArchetypeFlag(true);
             } else if (["false", "f", "no", "n", "off"].includes(para["archetype"].toLowerCase())){
                 GNOmeBrowserX.SetShowArchetypeFlag(false);
